@@ -1,0 +1,32 @@
+﻿groups:
+  - name: shop-api-slo
+    rules:
+      - record: shop:orders_error_ratio:rate5m
+        expr: >
+          (sum(rate(http_server_duration_milliseconds_count{http_target="/orders",http_status_code=~"5.."}[5m])) or vector(0))
+          / sum(rate(http_server_duration_milliseconds_count{http_target="/orders"}[5m]))
+      - record: shop:orders_error_ratio:rate1m
+        expr: >
+          (sum(rate(http_server_duration_milliseconds_count{http_target="/orders",http_status_code=~"5.."}[1m])) or vector(0))
+          / sum(rate(http_server_duration_milliseconds_count{http_target="/orders"}[1m]))
+      - record: shop:orders_latency_p95_ms:rate5m
+        expr: >
+          histogram_quantile(0.95, sum by (le) (rate(http_server_duration_milliseconds_bucket{http_target="/orders"}[5m])))
+
+  - name: shop-api-alerts
+    rules:
+      - alert: OrdersFastBurn
+        expr: shop:orders_error_ratio:rate5m / 0.01 > 14.4 and shop:orders_error_ratio:rate1m / 0.01 > 14.4
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "Orders SLO burning budget at more than 14x"
+          runbook: "Check recent deploys and the payment backend, then look at error traces in Tempo."
+      - alert: OrdersHighLatency
+        expr: shop:orders_latency_p95_ms:rate5m > 300
+        for: 2m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "p95 latency for /orders is above 300 ms"

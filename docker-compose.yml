@@ -1,0 +1,80 @@
+﻿services:
+  shop-api:
+    image: shop-api
+    ports: ["8000:8000"]
+    environment:
+      OTEL_SERVICE_NAME: shop-api
+      OTEL_METRIC_EXPORT_INTERVAL: "10000"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: otlp
+      OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED: "true"
+    depends_on: [otel-collector]
+
+  loadgen:
+    image: python:3.12-slim
+    depends_on: [shop-api]
+    command:
+      - python
+      - -c
+      - |
+        import time, random, urllib.request
+        while True:
+            try:
+                urllib.request.urlopen("http://shop-api:8000/products")
+                req = urllib.request.Request("http://shop-api:8000/orders?product_id=1", method="POST")
+                urllib.request.urlopen(req)
+            except Exception:
+                pass
+            time.sleep(random.uniform(0.1, 0.5))
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.111.0
+    volumes:
+      - ./otel/collector.yml:/etc/otelcol-contrib/config.yaml:ro
+    depends_on: [tempo, loki]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    ports: ["9090:9090"]
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/rules.yml:/etc/prometheus/rules.yml:ro
+
+  tempo:
+    image: grafana/tempo:2.6.1
+    command: ["-config.file=/etc/tempo.yml"]
+    volumes:
+      - ./tempo/tempo.yml:/etc/tempo.yml:ro
+      - tempo-data:/var/tempo
+
+  loki:
+    image: grafana/loki:3.2.1
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    ports: ["9093:9093"]
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./alertmanager/secrets:/etc/alertmanager/secrets:ro
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    ports: ["3000:3000"]
+    environment:
+      GF_SERVER_ROOT_URL: http://localhost:3000
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning
+      - grafana-data:/var/lib/grafana
+    depends_on: [prometheus, tempo, loki]
+
+volumes:
+  tempo-data:
+  grafana-data:
+
+
+
+

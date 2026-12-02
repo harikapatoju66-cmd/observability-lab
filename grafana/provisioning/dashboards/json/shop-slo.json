@@ -1,0 +1,36 @@
+{
+  "title": "Shop API - SLO Overview",
+  "uid": "shop-slo",
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Request rate (req/s)",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "legendFormat": "{{http_target}}",
+        "expr": "sum by (http_target) (rate(http_server_duration_milliseconds_count[1m]))" } ]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Orders error ratio",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit" }, "overrides": [] },
+      "targets": [ { "refId": "A", "legendFormat": "errors", "expr": "shop:orders_error_ratio:rate1m" } ]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Orders p95 latency (ms)",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "ms" }, "overrides": [] },
+      "targets": [ { "refId": "A", "legendFormat": "p95", "expr": "shop:orders_latency_p95_ms:rate5m" } ]
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "SLO burn rate (14.4 = page)",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "legendFormat": "burn rate", "expr": "shop:orders_error_ratio:rate5m / 0.01" } ]
+    }
+  ]
+}
